@@ -1,75 +1,291 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Extrapolate,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
+// Components
+
+// Theme
+import {
+  BorderRadius,
+  Colors,
+  Spacing,
+  Typography,
+} from '@/src/shared/presentation/theme';
+
+// ViewModel
+import { Tournament } from '@/src/modules/tournament/domain/models/tournament';
+import { useTournamentViewModel } from '@/src/modules/tournament/presentation';
+import { TournamentCard } from '@/src/modules/tournament/presentation/components';
+import {
+  AnimatedButton,
+  AnimatedCard,
+  AnimatedEmptyState,
+  AnimatedFAB,
+  AnimatedSkeleton,
+} from '@/src/shared/presentation/components';
+
+// Statistics Card Component
+const StatCard = ({
+  title,
+  value,
+  icon,
+  color,
+}: {
+  title: string;
+  value: number;
+  icon: string;
+  color: string;
+}) => (
+  <AnimatedCard style={styles.statCard}>
+    <View style={[styles.statIcon, { backgroundColor: color + '20' }]}>
+      <MaterialCommunityIcons name={icon as any} size={24} color={color} />
+    </View>
+    <Text style={styles.statValue}>{value}</Text>
+    <Text style={styles.statTitle} numberOfLines={1}>
+      {title}
+    </Text>
+  </AnimatedCard>
+);
+
+// Loading Skeleton
+const LoadingSkeleton = () => (
+  <View style={styles.skeletonContainer}>
+    <View style={styles.statsRow}>
+      {[1, 2, 3].map((i) => (
+        <View key={i} style={styles.statCard}>
+          <AnimatedSkeleton width={48} height={48} borderRadius={24} />
+          <AnimatedSkeleton width={40} height={24} style={{ marginTop: 8 }} />
+          <AnimatedSkeleton width={60} height={16} style={{ marginTop: 4 }} />
+        </View>
+      ))}
+    </View>
+    {[1, 2, 3].map((i) => (
+      <View key={i} style={styles.skeletonCard}>
+        <AnimatedSkeleton width="100%" height={100} />
+      </View>
+    ))}
+  </View>
+);
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
+  const router = useRouter();
+  const scrollY = useSharedValue(0);
+
+  const { tournaments, statistics, isTournamentsLoading, refetchTournament } =
+    useTournamentViewModel();
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const headerAnimatedStyle = useAnimatedStyle(() => {
+    const translateY = interpolate(
+      scrollY.value,
+      [0, 100],
+      [0, -100],
+      Extrapolate.CLAMP,
+    );
+
+    const opacity = interpolate(
+      scrollY.value,
+      [0, 50, 100],
+      [1, 0.5, 0],
+      Extrapolate.CLAMP,
+    );
+
+    return {
+      transform: [{ translateY }],
+      opacity,
+    };
+  });
+
+  const handleCreateTournament = () => {
+    router.push('/tournament/create');
+  };
+
+  const handleTournamentPress = (tournamentId: string) => {
+    // router.push(`/tournament/${tournamentId}`);
+  };
+
+  const renderHeader = () => (
+    <Animated.View style={[styles.headerContent, headerAnimatedStyle]}>
+      <View style={styles.greetingSection}>
+        <Text style={styles.greeting}>Welcome back! 👋</Text>
+        <Text style={styles.headerTitle}>Your Tournaments</Text>
+      </View>
+
+      <View style={styles.statsRow}>
+        <StatCard
+          title="Active"
+          value={statistics.active}
+          icon="play-circle"
+          color={Colors.success.main}
         />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        <StatCard
+          title="Completed"
+          value={statistics.completed}
+          icon="check-circle"
+          color={Colors.info.main}
+        />
+        <StatCard
+          title="Total"
+          value={statistics.total}
+          icon="trophy"
+          color={Colors.primary['500']}
+        />
+      </View>
+    </Animated.View>
+  );
+
+  const renderTournament = ({
+    item,
+    index,
+  }: {
+    item: Tournament;
+    index: number;
+  }) => (
+    <TournamentCard
+      index={index}
+      tournament={item}
+      totalMatches={20} // This should come from actual data
+      completedMatches={10} // This should come from actual data
+      onPress={() => handleTournamentPress(item.id)}
+    />
+  );
+
+  const renderEmpty = () => (
+    <AnimatedEmptyState
+      icon="trophy-outline"
+      title="No tournaments yet"
+      description="Create your first tournament and start organizing matches with your friends!"
+      action={
+        <AnimatedButton
+          icon="plus"
+          size="large"
+          title="Create Tournament"
+          onPress={handleCreateTournament}
+        />
+      }
+    />
+  );
+
+  if (isTournamentsLoading && tournaments.length === 0) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <LoadingSkeleton />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <Animated.FlatList
+        data={tournaments}
+        keyExtractor={(item) => item.id}
+        renderItem={renderTournament}
+        ListHeaderComponent={renderHeader}
+        ListEmptyComponent={renderEmpty}
+        contentContainerStyle={[
+          styles.listContent,
+          tournaments?.length === 0 && styles.emptyContent,
+        ]}
+        refreshControl={
+          <RefreshControl
+            onRefresh={refetchTournament}
+            tintColor={Colors.primary['500']}
+            refreshing={isTournamentsLoading}
+          />
+        }
+        showsVerticalScrollIndicator={false}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+      />
+
+      {tournaments?.length > 0 && (
+        <AnimatedFAB
+          icon="plus"
+          onPress={handleCreateTournament}
+          visible={scrollY.value < 100}
+        />
+      )}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background.secondary,
+  },
+  headerContent: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
+  },
+  greetingSection: {
+    marginBottom: Spacing.lg,
+  },
+  greeting: {
+    fontSize: Typography.fontSize.sm,
+    fontFamily: Typography.fontFamily.regular,
+    color: Colors.neutral['600'],
+  },
+  headerTitle: {
+    fontSize: Typography.fontSize['3xl'],
+    fontFamily: Typography.fontFamily.bold,
+    color: Colors.neutral['900'],
+    marginTop: 4,
+  },
+  statsRow: {
     flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  statCard: {
+    flex: 1,
     alignItems: 'center',
-    gap: 8,
+    paddingVertical: Spacing.base,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  statIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  statValue: {
+    fontSize: Typography.fontSize['2xl'],
+    fontFamily: Typography.fontFamily.bold,
+    color: Colors.neutral['900'],
+  },
+  statTitle: {
+    fontSize: Typography.fontSize.sm,
+    fontFamily: Typography.fontFamily.regular,
+    color: Colors.neutral['600'],
+    marginTop: 2,
+  },
+  listContent: {
+    paddingBottom: 100,
+  },
+  emptyContent: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
+  },
+  skeletonContainer: {},
+  skeletonCard: {
+    marginBottom: Spacing.base,
+    padding: Spacing.base,
+    backgroundColor: Colors.neutral['0'],
+    borderRadius: BorderRadius.md,
   },
 });

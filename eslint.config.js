@@ -6,5 +6,14 @@ module.exports = defineConfig([
   expoConfig,
   {
     ignores: ['dist/*'],
+    extends: [
+      '@react-native-community',
+      'plugin:prettier/recommended',
+      '@tanstack/eslint-plugin-query',
+    ],
+    plugins: ['prettier'],
+    rules: {
+      'prettier/prettier': ['error'],
+    },
   },
 ]);
